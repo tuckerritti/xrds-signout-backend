@@ -79,7 +79,8 @@ exports.googleCallback = function (req, res, next) {
 					uuid: newUser.id,
 					googleId: user.id,
 					email: user.email,
-					picture: user.picture
+					picture: user.picture,
+					expiresAt: new Date().setDate(new Date().getDate() + 7) // Expire token in 7 days
 				}
 
 				const token = jwt.sign(jwtObject, config.JWT_SECRET);

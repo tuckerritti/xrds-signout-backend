@@ -15,9 +15,6 @@ const app = express();
 // Initialize Sentry
 if (config.PRODUCTION) Sentry.init({
 	dsn: config.SENTRY_DSN,
-	integrations: [
-		new Sentry.Integrations.Http({ tracing: true })
-	],
 	tracesSampleRate: 1.0
 });
 
@@ -26,9 +23,7 @@ app.disable("x-powered-by");
 app.enable("trust proxy");
 
 // Request Handler
-if (config.PRODUCTION) {
-	app.use(Sentry.Handlers.requestHandler());
-}
+if (config.PRODUCTION) app.use(Sentry.Handlers.requestHandler());
 
 // CORS
 app.use(cors());
@@ -53,6 +48,9 @@ app.use(function (req, res, next) {
 	jwt.verify(token, config.JWT_SECRET, function (err, user) {
 		if (err) return next(err);
 
+		// Check if token is expired
+		if (user.expiresAt < new Date()) return res.status(401).json({"error": "ERR_TOKEN_EXPIRED"});
+
 		req.user = user;
 		return next();
 	})
@@ -68,8 +66,6 @@ app.use(function (err, req, res, next) {
 	if (err) {
 		console.error("[500 INTERNAL SERVER ERROR]", err);
 		res.status(500).json({"error": "ERR_500_INTERNAL_ERROR"});
-	} else {
-		console.warn("A next call was made without arguments");
 	}
 });
 
