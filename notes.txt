@@ -1,1 +1,0 @@
-- Would it be better to set timestampIn to the end of the local day (23:59) instead of leaving it null?
