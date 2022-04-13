@@ -1,0 +1,145 @@
+import axios from "axios";
+import {Request, Response, NextFunction} from "express";
+import querystring from "querystring";
+import {signJWT, verifyJWT, hashFingerprint, generateFingerprint} from "../utils/jwt.util";
+import config from "../config";
+import {createUserIfNotExists, getUser} from "../database";
+
+/**
+ * Generates the URL for google OAUTH
+ */
+export function redirectGoogleOAuth(req: Request, res: Response) {
+	const redirect = `https://${config.SITE_URL}/callback.html`;
+	let url = "https://accounts.google.com/o/oauth2/auth";
+
+	const params = {
+		client_id: config.GOOGLE_CLIENT_ID,
+		redirect_uri: redirect,
+		access_type: "offline",
+		response_type: "code",
+		prompt: "consent",
+		scope: [
+			"https://www.googleapis.com/auth/userinfo.email",
+			"https://www.googleapis.com/auth/userinfo.profile"
+		].join(" ")
+	};
+
+	// Convert params to URL query
+	url += "?" + querystring.stringify(params);
+
+	res.json({"redirect_url": url});
+}
+
+/**
+ * Takes the google authorization code and fetches the user from Google, then returns a jwt token
+ */
+export function googleCallback(req: Request, res: Response, next: NextFunction) {
+	const {code} = req.body;
+
+	if (!code) return res.status(400).json({"error": "ERR_CODE_MISSING"});
+
+	const url = "https://oauth2.googleapis.com/token";
+	const values = querystring.stringify({
+		code,
+		client_id: config.GOOGLE_CLIENT_ID,
+		client_secret: config.GOOGLE_CLIENT_SECRET,
+		redirect_uri: `https://${config.SITE_URL}/callback.html`,
+		grant_type: "authorization_code"
+	});
+
+	axios.post(url, values, {
+		headers: {
+			"Content-Type": "application/x-www-form-urlencoded"
+		}
+	}).then(response => {
+		const {access_token, id_token} = response.data;
+
+		axios.get(`https://www.googleapis.com/oauth2/v1/userinfo?alt=json&access_token=${access_token}`, {
+			headers: {
+				Authorization: `Bearer ${id_token}`
+			}
+		}).then(response => {
+			const {email, id: googleId, name} = response.data;
+
+			if (!email.endsWith("xrds.org")) return res.status(401).json({"error": "ERR_UNAUTHORIZED"});
+
+			createUserIfNotExists(googleId, name, function (err, user) {
+				if (err) return next(err);
+
+				// Generate JWT fingerprint
+				const {fingerprint, hashedFingerprint} = generateFingerprint();
+
+				// Set hardened fingerprint cookie
+				res.cookie("__Secure-Fingerprint", fingerprint, {
+					httpOnly: true,
+					secure: true,
+					sameSite: "strict"
+				});
+
+				const accessToken = signJWT(user!.generateJWTPayload(hashedFingerprint), config.JWT_ACCESS_TOKEN_EXPIRY);
+				const refreshToken = signJWT({
+					id: user!.id,
+					fingerprint: hashedFingerprint
+				}, config.JWT_REFRESH_TOKEN_EXPIRY);
+
+				return res.json({
+					accessToken,
+					refreshToken
+				});
+			})
+		}).catch(err => {
+			return next(err);
+		})
+	}).catch(err => {
+		if (err.response.data.error === "invalid_grant") return res.status(400).json({"error": "ERR_CODE_INVALID"});
+
+		return next(err);
+	})
+}
+
+/**
+ * Generate a new access token using a refresh token
+ * TODO: Add a redis database to "ban" access tokens and refresh tokens that have already been used
+ */
+export function refreshToken(req: Request, res: Response, next: NextFunction) {
+	const {token} = req.body;
+	if (!token) return res.status(400).json({"error": "ERR_TOKEN_MISSING"});
+
+	const fingerprint = req.cookies["__Secure-Fingerprint"];
+	if (!fingerprint) return res.status(400).json({"error": "ERR_FINGERPRINT_MISSING"});
+
+	verifyJWT(token, function (err, expired, payload) {
+		if (err) return next(err);
+		if (expired) return res.status(401).json({"error": "ERR_TOKEN_EXPIRED"});
+
+		// Compare hashed jwt payload fingerprint to hashed cookie fingerprint
+		if (payload!.fingerprint !== hashFingerprint(fingerprint))
+			return res.status(403).json({"error": "ERR_FINGERPRINT_MISMATCH"});
+
+		getUser(payload!.id, function (err, user) {
+			if (err) return next(err);
+			if (!user) return next("User was not found when refreshing tokens");
+
+			// Generate JWT fingerprint
+			const {fingerprint, hashedFingerprint} = generateFingerprint();
+
+			// Set hardened fingerprint cookie
+			res.cookie("__Secure-Fingerprint", fingerprint, {
+				httpOnly: true,
+				secure: true,
+				sameSite: "strict"
+			});
+
+			const accessToken = signJWT(user.generateJWTPayload(hashedFingerprint), config.JWT_ACCESS_TOKEN_EXPIRY);
+			const refreshToken = signJWT({
+				id: user.id,
+				fingerprint: hashedFingerprint
+			}, config.JWT_REFRESH_TOKEN_EXPIRY);
+
+			return res.json({
+				accessToken,
+				refreshToken
+			});
+		})
+	});
+}
