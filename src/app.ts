@@ -22,7 +22,10 @@ app.enable("trust proxy");
 if (config.PRODUCTION) app.use(Sentry.Handlers.requestHandler());
 
 app.use(helmet());
-app.use(cors());
+app.use(cors({
+	origin: `https://${config.SITE_URL}`,
+	credentials: true
+}));
 app.use(cookieParser());
 app.use(bodyParser.json());
 app.use(deserializeUser);

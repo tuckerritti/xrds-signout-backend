@@ -166,7 +166,7 @@ export interface SignOutWithStatusInterface extends SignOutInterface {
 /**
  * List all sign outs that are currently active on {date}
  * @param date Date to find sign outs in
- * @param callback Callback that returns all signouts {status} on a given {date}
+ * @param callback Callback that returns all sign outs {status} on a given {date}
  */
 export function listUserSignOuts(date: Date, callback: (err: any, signouts?: SignOutWithStatusInterface[]) => void) {
 	const curDate = dayjs(date);

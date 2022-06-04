@@ -1,12 +1,12 @@
 import axios from "axios";
 import {Request, Response, NextFunction} from "express";
-import querystring from "querystring";
+import {stringify} from "query-string";
 import {signJWT, verifyJWT, hashFingerprint, generateFingerprint} from "../utils/jwt.util";
 import config from "../config";
 import {createUserIfNotExists, getUser} from "../database";
 
 /**
- * Generates the URL for google OAUTH
+ * Generates the URL for Google OAUTH
  */
 export function redirectGoogleOAuth(req: Request, res: Response) {
 	const redirect = `https://${config.SITE_URL}/callback.html`;
@@ -25,13 +25,13 @@ export function redirectGoogleOAuth(req: Request, res: Response) {
 	};
 
 	// Convert params to URL query
-	url += "?" + querystring.stringify(params);
+	url += "?" + stringify(params);
 
 	res.json({"redirect_url": url});
 }
 
 /**
- * Takes the google authorization code and fetches the user from Google, then returns a jwt token
+ * Takes the Google authorization code and fetches the user from Google, then returns a jwt token
  */
 export function googleCallback(req: Request, res: Response, next: NextFunction) {
 	const {code} = req.body;
@@ -39,7 +39,7 @@ export function googleCallback(req: Request, res: Response, next: NextFunction) 
 	if (!code) return res.status(400).json({"error": "ERR_CODE_MISSING"});
 
 	const url = "https://oauth2.googleapis.com/token";
-	const values = querystring.stringify({
+	const values = stringify({
 		code,
 		client_id: config.GOOGLE_CLIENT_ID,
 		client_secret: config.GOOGLE_CLIENT_SECRET,
@@ -61,7 +61,7 @@ export function googleCallback(req: Request, res: Response, next: NextFunction) 
 		}).then(response => {
 			const {email, id: googleId, name} = response.data;
 
-			if (!email.endsWith("xrds.org")) return res.status(401).json({"error": "ERR_UNAUTHORIZED"});
+			if (!email.endsWith("xrds.org") && config.PRODUCTION) return res.status(401).json({"error": "ERR_UNAUTHORIZED"});
 
 			createUserIfNotExists(googleId, name, function (err, user) {
 				if (err) return next(err);
@@ -70,10 +70,12 @@ export function googleCallback(req: Request, res: Response, next: NextFunction) 
 				const {fingerprint, hashedFingerprint} = generateFingerprint();
 
 				// Set hardened fingerprint cookie
+				const oneYearInMilliseconds = 31557600000;
 				res.cookie("__Secure-Fingerprint", fingerprint, {
 					httpOnly: true,
 					secure: true,
-					sameSite: "strict"
+					sameSite: "strict",
+					maxAge: oneYearInMilliseconds
 				});
 
 				const accessToken = signJWT(user!.generateJWTPayload(hashedFingerprint), config.JWT_ACCESS_TOKEN_EXPIRY);
@@ -99,7 +101,6 @@ export function googleCallback(req: Request, res: Response, next: NextFunction) 
 
 /**
  * Generate a new access token using a refresh token
- * TODO: Add a redis database to "ban" access tokens and refresh tokens that have already been used
  */
 export function refreshToken(req: Request, res: Response, next: NextFunction) {
 	const {token} = req.body;
@@ -124,10 +125,12 @@ export function refreshToken(req: Request, res: Response, next: NextFunction) {
 			const {fingerprint, hashedFingerprint} = generateFingerprint();
 
 			// Set hardened fingerprint cookie
+			const oneYearInMilliseconds = 31557600000;
 			res.cookie("__Secure-Fingerprint", fingerprint, {
 				httpOnly: true,
 				secure: true,
-				sameSite: "strict"
+				sameSite: "strict",
+				maxAge: oneYearInMilliseconds
 			});
 
 			const accessToken = signJWT(user.generateJWTPayload(hashedFingerprint), config.JWT_ACCESS_TOKEN_EXPIRY);

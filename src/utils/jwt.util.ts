@@ -27,7 +27,7 @@ export function signJWT(payload: AccessTokenPayload | RefreshTokenPayload, expir
 }
 
 /**
- * Verify a JWT and extract it's payload
+ * Verify a JWT and extract its payload
  */
 export function verifyJWT(token: string, callback: (err: any | null, expired?: boolean, payload?: AccessTokenPayload | RefreshTokenPayload) => void) {
 	jwt.verify(token, config.JWT_SECRET!, function (err, payload) {

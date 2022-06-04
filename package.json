@@ -4,7 +4,7 @@
 	"private": true,
 	"scripts": {
 		"start": "node dist/app.js",
-		"start-dev": "nodemon dist/app.js",
+		"start-dev": "nodemon src/app.ts",
 		"build": "tsc"
 	},
 	"dependencies": {
@@ -20,6 +20,7 @@
 		"helmet": "^5.0.2",
 		"jsonwebtoken": "^8.5.1",
 		"mongoose": "^6.2.7",
+		"query-string": "^7.1.1",
 		"uuid": "^8.3.2"
 	},
 	"devDependencies": {
@@ -29,6 +30,8 @@
 		"@types/jsonwebtoken": "^8.5.8",
 		"@types/mongoose": "^5.11.97",
 		"@types/uuid": "^8.3.4",
-		"nodemon": "^1.19.2"
+		"nodemon": "^1.19.2",
+		"ts-node": "^10.8.1",
+		"typescript": "^4.7.3"
 	}
 }
