@@ -8,14 +8,16 @@ import {getUserSignOutStatus} from "../database";
  * Get a client's sign out status. Requires the user to be signed in with a res.locals.user parameter from the JWT middleware
  * in app.ts
  */
-export function getUserStatus (req: Request, res: Response, next: NextFunction) {
-	getUserSignOutStatus(res.locals.user.id, new Date(), function (err, status, object) {
-		if (err) return next(err);
-		if (status === false) return res.json({"status": false});
+export async function getUserStatus(req: Request, res: Response, next: NextFunction) {
+	try {
+		const signout = await getUserSignOutStatus(res.locals.user.id, new Date());
+		if (!signout) return res.json({"status": false});
 
 		res.json({
 			status: true,
-			timestampOut: object!.timestampOut
+			timestampOut: signout!.timestampOut
 		});
-	})
+	} catch (err) {
+		return next(err);
+	}
 }

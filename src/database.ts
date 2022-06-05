@@ -36,46 +36,28 @@ mongoose.connection.on("disconnected", () => {
  *
  * @param googleId ID from Google's servers
  * @param name User's full name
- * @param callback Database callback
  */
-export function createUserIfNotExists(googleId: string, name: string, callback: (err: any, user?: UserInterface) => void) {
-	User.findOne({googleId}).exec(function (err, user) {
-		if (err) return callback(err);
-		if (user) return callback(null, user);
+export async function createUserIfNotExists(googleId: string, name: string): Promise<HydratedDocument<UserInterface>> {
+	const user = await User.findOne({googleId});
+	if (user) return user;
 
-		User.create({googleId, name}, function (err, user) {
-			if (err) return callback(err);
-
-			callback(null, user);
-		})
-	})
+	return User.create({googleId, name});
 }
 
 /**
  * Get a user from the database
  *
  * @param id User UUID
- * @param callback Database callback
  */
-export function getUser(id: string, callback: (err: any, user?: HydratedDocument<UserInterface> | null) => void) {
-	User.findOne({id: id}).exec(function (err, user) {
-		if (err) return callback(err);
-
-		callback(null, user);
-	})
+export async function getUser(id: string): Promise<HydratedDocument<UserInterface> | null> {
+	return User.findOne({id: id});
 }
 
 /**
  * Get all users from the database
- *
- * @param {function(err:Object,users:Array)} callback Database callback
  */
-export function getAllUsers(callback: (err: any, user?: HydratedDocument<UserInterface>[]) => void) {
-	User.find({admin: false}).exec(function (err, users) {
-		if (err) return callback(err);
-
-		callback(null, users);
-	})
+export async function getAllUsers(): Promise<HydratedDocument<UserInterface>[]> {
+	return User.find({admin: false});
 }
 
 /**
@@ -83,27 +65,22 @@ export function getAllUsers(callback: (err: any, user?: HydratedDocument<UserInt
  *
  * @param id UUID of user to sign out
  * @param timestampOut Timestamp where the user is signed out at
- * @param callback Database callback
+ * @param note (optional) Note to add to the signout
  */
-export function signOutUser(id: string, timestampOut: Date | number, callback: (err: any) => void) {
-	getUserSignOutStatus(id, timestampOut, function (err, status) {
-		if (err) return callback(err);
-		if (status) return callback("ERR_USER_SIGNED_OUT");
+export async function signOutUser(id: string, timestampOut: Date | number, note: string): Promise<void> {
+	const signout = await getUserSignOutStatus(id, timestampOut);
+	if (signout) throw "ERR_USER_SIGNED_OUT";
 
-		findPendingSignOuts(timestampOut, function (err, pendingStatus) {
-			if (err) return callback(err);
-			if (pendingStatus) return callback("ERR_PENDING_SIGN_OUTS_EXIST");
+	const pendingStatus = await findPendingSignOuts(timestampOut);
+	if (pendingStatus) throw "ERR_PENDING_SIGN_OUTS_EXIST";
 
-			SignOut.create({
-				userId: id,
-				timestampOut: timestampOut
-			}, function (err) {
-				if (err) return callback(err);
-
-				callback(null);
-			})
-		})
+	await SignOut.create({
+		userId: id,
+		timestampOut,
+		note
 	})
+
+	return;
 }
 
 /**
@@ -111,28 +88,22 @@ export function signOutUser(id: string, timestampOut: Date | number, callback: (
  *
  * @param id UUID of user to sign in
  * @param timestampIn Timestamp where user is signed back in
- * @param callback Database callback
  */
-export function signInUser(id: string, timestampIn: Date | number, callback: (err: any) => void) {
-	getUserSignOutStatus(id, timestampIn, function (err, status, object) {
-		if (err) return callback(err);
-		if (!status) return callback("ERR_USER_NOT_SIGNED_OUT");
+export async function signInUser(id: string, timestampIn: Date | number) {
+	const signout = await getUserSignOutStatus(id, timestampIn);
+	if (!signout) throw "ERR_USER_NOT_SIGNED_OUT";
 
-		SignOut.findOneAndUpdate({id: object!.id}, {timestampIn: timestampIn}).exec(function (err) {
-			if (err) return callback(err);
+	await SignOut.findOneAndUpdate({id: signout?.id}, {timestampIn: timestampIn});
 
-			callback(null);
-		})
-	})
+	return;
 }
 
 /**
  * Get a user's sign out status. This function will take a date and tell if the user has been signed out
  * @param id User ID
  * @param date Date to find sign out in
- * @param callback Database callback that returns a signout {status} on a given {date}
  */
-export function getUserSignOutStatus(id: string, date: Date | number, callback: (err: any, status?: Boolean, object?: HydratedDocument<SignOutInterface>) => void) {
+export async function getUserSignOutStatus(id: string, date: Date | number): Promise<HydratedDocument<SignOutInterface> | null> {
 	const curDate = dayjs(date);
 
 	/* This is needed because otherwise, signouts from previous days would also be counted. The line below takes the
@@ -141,22 +112,18 @@ export function getUserSignOutStatus(id: string, date: Date | number, callback: 
 	const startOfDay = curDate.tz(config.TIMEZONE).startOf("day").toDate();
 
 	// Example timeline: startOfDay______timestampOut___->___date
-	SignOut.findOne({userId: id, timestampOut: {$gte: startOfDay, $lte: date}})
-		.sort({timestampOut: -1}) // Sort by timestampOut DESC
-		.exec(function (err, signout) {
-			if (err) return callback(err);
+	const signout = await SignOut.findOne({
+		userId: id,
+		timestampOut: {$gte: startOfDay, $lte: date}
+	}).sort({timestampOut: -1}) // Sort by timestampOut DESC
 
-			if (signout) {
-				// If a sign in timestamp is filed, then return if the time is valid
-				if (signout.timestampIn) return callback(null, date < signout.timestampIn, signout);
+	// If there is a signout present, then check if it has a timestampIn.
+	// If it does, make sure {date} is before the timestampIn.
+	// If it doesn't, then the user is signed out for the rest of the day
+	if (signout && ((signout.timestampIn && date < signout.timestampIn) || !signout.timestampIn)) return signout;
 
-				// If no timestamp is present, student is signed out
-				return callback(null, true, signout);
-			} else {
-				// If no sign out is present, student is not signed out
-				return callback(null, false);
-			}
-		})
+	// If no sign out is present, student is not signed out
+	return null;
 }
 
 export interface SignOutWithStatusInterface extends SignOutInterface {
@@ -166,62 +133,55 @@ export interface SignOutWithStatusInterface extends SignOutInterface {
 /**
  * List all sign outs that are currently active on {date}
  * @param date Date to find sign outs in
- * @param callback Callback that returns all sign outs {status} on a given {date}
  */
-export function listUserSignOuts(date: Date, callback: (err: any, signouts?: SignOutWithStatusInterface[]) => void) {
+export async function listUserSignOuts(date: Date): Promise<SignOutWithStatusInterface[]> {
 	const curDate = dayjs(date);
 
 	const startOfDay = curDate.tz(config.TIMEZONE).startOf("day").toDate();
 
-	SignOut.find({
+	const signouts = await SignOut.find({
 		timestampOut: {
 			$gte: startOfDay,
 			$lte: date
 		}
-	}).exec(function (err, signouts) {
-		if (err) return callback(err);
+	});
 
-		let toReturn: SignOutWithStatusInterface[] = [];
+	let toReturn: SignOutWithStatusInterface[] = [];
 
-		signouts.forEach(signout => {
-			// If a sign in timestamp is filed: check if current date is within two constraints. If it is not, skip
-			if (signout.timestampIn && date > signout.timestampIn) return;
+	signouts.forEach(signout => {
+		// If a sign in timestamp is filed: check if current date is within two constraints. If it is not, skip
+		if (signout.timestampIn && date > signout.timestampIn) return;
 
-			toReturn.push({
-				...signout.toObject(),
-				status: true
-			})
-		});
+		toReturn.push({
+			...signout.toObject(),
+			status: true
+		})
+	});
 
-		return callback(null, toReturn);
-	})
+	return toReturn;
 }
 
 /**
- * This function will if any sign outs are present that do not have a timestampIn
+ * This function will check if any sign outs are present that do not have a timestampIn
  * @param date Current Date
- * @param callback Database callback
  */
-export function findPendingSignOuts(date: Date | number, callback: (err: any, pendingSignout?: boolean) => void) {
+export async function findPendingSignOuts(date: Date | number): Promise<boolean> {
 	const curDate = dayjs(date);
 
 	const startOfDay = curDate.tz(config.TIMEZONE).startOf("day").toDate();
 	const endOfDay = curDate.tz(config.TIMEZONE).endOf("day").toDate();
 
-	SignOut.find({
+	const signouts = await SignOut.find({
 		timestampOut: {
 			$gte: startOfDay,
 			$lte: endOfDay
 		}
-	}).exec(function (err, signouts) {
-		if (err) return callback(err);
-
-		let pendingSignout = false;
-
-		signouts.forEach(signout => {
-			if (!pendingSignout) pendingSignout = !signout.timestampIn;
-		})
-
-		return callback(null, pendingSignout);
 	})
+
+	let pendingSignout = false;
+	signouts.forEach(signout => {
+		if (!pendingSignout) pendingSignout = !signout.timestampIn;
+	})
+
+	return pendingSignout;
 }

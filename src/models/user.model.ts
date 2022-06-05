@@ -2,6 +2,7 @@ import {model, Schema, ObjectId} from "mongoose";
 import {AccessTokenPayload} from "../utils/jwt.util";
 import {v4 as uuid} from "uuid";
 
+// If this is updated here, it MUST be updated on the frontend as well
 export interface UserInterface {
 	_id: ObjectId;
 	id: string;

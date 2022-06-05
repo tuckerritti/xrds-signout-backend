@@ -1,9 +1,10 @@
 import crypto from "crypto";
-import jwt from "jsonwebtoken";
+import jwt, {JwtPayload} from "jsonwebtoken";
 import {v4 as uuid} from "uuid";
 import config from "../config";
 
-export interface AccessTokenPayload {
+// If this is updated here, it MUST be updated on the frontend as well
+export interface AccessTokenPayload extends JwtPayload {
 	id: string;
 	googleId: string;
 	admin: boolean;
@@ -11,7 +12,8 @@ export interface AccessTokenPayload {
 	fingerprint: string;
 }
 
-export interface RefreshTokenPayload {
+// If this is updated here, it MUST be updated on the frontend as well
+export interface RefreshTokenPayload extends JwtPayload {
 	id: string;
 	fingerprint: string;
 }
@@ -28,17 +30,16 @@ export function signJWT(payload: AccessTokenPayload | RefreshTokenPayload, expir
 
 /**
  * Verify a JWT and extract its payload
+ * @returns {JwtPayload | null} Payload object or null if expired
  */
-export function verifyJWT(token: string, callback: (err: any | null, expired?: boolean, payload?: AccessTokenPayload | RefreshTokenPayload) => void) {
-	jwt.verify(token, config.JWT_SECRET!, function (err, payload) {
-		if (err) {
-			if (err.name === "TokenExpiredError") return callback(null, true);
-			return callback(err);
-		}
+export function verifyJWT(token: string): JwtPayload | null {
+	try {
+		return (jwt.verify(token, config.JWT_SECRET!) as JwtPayload);
+	} catch (err: any) {
+		if (err.name === "TokenExpiredError") return null;
 
-		// @ts-ignore
-		return callback(null, false, payload);
-	})
+		throw err;
+	}
 }
 
 /**
