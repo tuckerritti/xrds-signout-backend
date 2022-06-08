@@ -3,7 +3,9 @@ import {
 	getAllUsers,
 	signOutUser as signOutUser_db,
 	signInUser as signInDb,
-	listUserSignOuts
+	listUserSignOuts,
+	getAllRequests,
+	completeRequestById
 } from "../database";
 import {UserInterface} from "../models/user.model";
 
@@ -15,17 +17,24 @@ interface SignOutUserInterface extends UserInterface {
  * GET
  * RESTRICTED API - JWT
  *
- * List all users in the database that are not admin
+ * List all users in the database that are not admin with their signout status and requests
  */
 export async function listUsers(req: Request, res: Response, next: NextFunction) {
 	try {
 		// Grab all users from the database
-		const usersDocument = await getAllUsers();
+		const [
+			usersDocument,
+			signouts,
+			requestsDocument
+		] = await Promise.all([
+			getAllUsers(),
+			listUserSignOuts(new Date()),
+			getAllRequests()
+		]);
 
 		// Convert mongoose hydrated document array to a plain object array
-		const users: SignOutUserInterface[] = usersDocument.map(user => user.toObject());
-
-		const signouts = await listUserSignOuts(new Date());
+		const users: SignOutUserInterface[] = usersDocument.map(e => e.toObject());
+		const requests = requestsDocument.map(e => e.toObject());
 
 		signouts!.forEach(signout => {
 			// Find the user index from the users array
@@ -38,7 +47,7 @@ export async function listUsers(req: Request, res: Response, next: NextFunction)
 			users[userIndex].signout = signout;
 		})
 
-		res.json(users);
+		res.json({users, requests});
 	} catch (err) {
 		return next(err);
 	}
@@ -58,6 +67,7 @@ export async function listUsers(req: Request, res: Response, next: NextFunction)
 export async function signOutUser(req: Request, res: Response, next: NextFunction) {
 	try {
 		const user = req.body.user;
+		// TODO: Remove timestamp out
 		const timestampOut = Date.parse(req.body.timestampOut);
 		const note = (req.body.note) ? req.body.note.toString() : "";
 
@@ -100,6 +110,29 @@ export async function signInUser(req: Request, res: Response, next: NextFunction
 	} catch (err) {
 		if (err === "ERR_USER_NOT_SIGNED_OUT") return res.status(400).json({"error": err});
 
+		return next(err);
+	}
+}
+
+/**
+ * POST
+ * RESTRICTED API - JWT
+ *
+ * Requires:
+ * req.body.id - Request id
+ *
+ * Deny a request
+ */
+export async function completeRequest(req: Request, res: Response, next: NextFunction) {
+	try {
+		const id = req.body.id;
+
+		if (!id) return res.status(400).json({"error": "ERR_ID_MISSING"});
+
+		await completeRequestById(id);
+
+		res.json({"success": true});
+	} catch (err) {
 		return next(err);
 	}
 }

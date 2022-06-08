@@ -1,7 +1,7 @@
 import {Express} from "express";
-import {listUsers, signOutUser, signInUser} from "./controllers/admin.controller";
+import {listUsers, signOutUser, signInUser, completeRequest} from "./controllers/admin.controller";
 import {redirectGoogleOAuth, googleCallback, refreshToken} from "./controllers/auth.controller";
-import {getUserStatus} from "./controllers/user.controller";
+import {getUserStatus, changeSignOutRequest} from "./controllers/user.controller";
 import {requireUser, requireAdmin} from "./middleware/requireUser";
 
 export default function routes(app: Express) {
@@ -12,8 +12,10 @@ export default function routes(app: Express) {
 	app.get("/admin/user/list", requireAdmin, listUsers);
 	app.post("/admin/user/signout", requireAdmin, signOutUser);
 	app.post("/admin/user/signin", requireAdmin, signInUser);
+	app.post("/admin/user/request/complete", requireAdmin, completeRequest);
 
 	app.get("/user/status", requireUser, getUserStatus);
+	app.post("/user/request", requireUser, changeSignOutRequest);
 
 	app.get("*", (req, res) => {
 		res.status(404).send("404");

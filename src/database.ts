@@ -5,6 +5,7 @@ import mongoose, {HydratedDocument} from "mongoose";
 import config from "./config";
 import User, {UserInterface} from "./models/user.model";
 import SignOut, {SignOutInterface} from "./models/signout.model";
+import Request, {RequestInterface} from "./models/request.model";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -73,6 +74,9 @@ export async function signOutUser(id: string, timestampOut: Date | number, note:
 
 	const pendingStatus = await findPendingSignOuts(timestampOut);
 	if (pendingStatus) throw "ERR_PENDING_SIGN_OUTS_EXIST";
+
+	// Complete all pending requests for the user
+	await completeRequestByUser(id);
 
 	await SignOut.create({
 		userId: id,
@@ -153,6 +157,9 @@ export async function listUserSignOuts(date: Date): Promise<SignOutWithStatusInt
 		if (signout.timestampIn && date > signout.timestampIn) return;
 
 		toReturn.push({
+			// The triple dot notation takes all objects inside the object that is returned from toObject(), and puts
+			// them in the top level object. For example, instead of the pushed object looking like {signout: {SOME: RANDOM, DATA: HERE}, status: true},
+			// it looks like {SOME: RANDOM, DATA: HERE, status: true}
 			...signout.toObject(),
 			status: true
 		})
@@ -184,4 +191,85 @@ export async function findPendingSignOuts(date: Date | number): Promise<boolean>
 	})
 
 	return pendingSignout;
+}
+
+/**
+ * Request a sign out for a user
+ * @param user User ID
+ * @returns New status of the request
+ */
+export async function changeSignOutRequest(user: string): Promise<boolean> {
+	const id = await getUserRequestStatus(user);
+
+	if (!id) {
+		await Request.create({userId: user, timestamp: new Date()});
+		return true;
+	} else {
+		await Request.findOneAndUpdate({id}, {completed: true});
+		return false;
+	}
+}
+
+/**
+ * Return a boolean indicating if a user has requested a sign-out
+ * @param user User ID
+ * @returns ID of request if request is present, or null if it isn't
+ */
+export async function getUserRequestStatus(user: string): Promise<string | null> {
+	const curDate = dayjs();
+
+	const startOfDay = curDate.tz(config.TIMEZONE).startOf("day").toDate();
+	const now = new Date();
+
+	const request = await Request.findOne({userId: user, completed: false, timestamp: {$gte: startOfDay, $lte: now}});
+
+	return (request) ? request.id : null;
+}
+
+/**
+ * Get all requests from the database for the day
+ */
+export async function getAllRequests(): Promise<HydratedDocument<RequestInterface>[]> {
+	const curDate = dayjs();
+
+	const startOfDay = curDate.tz(config.TIMEZONE).startOf("day").toDate();
+	const now = new Date();
+
+	return Request.find({
+		timestamp: {
+			$gte: startOfDay,
+			$lte: now
+		},
+		completed: false
+	});
+}
+
+/**
+ * Complete a request by request id
+ * @param id Request ID
+ */
+export async function completeRequestById(id: string): Promise<void> {
+	await Request.findOneAndUpdate({id}, {completed: true});
+}
+
+/**
+ * Complete a request by user id
+ * @param user User ID
+ */
+async function completeRequestByUser(user: string): Promise<void> {
+	const curDate = dayjs();
+
+	const startOfDay = curDate.tz(config.TIMEZONE).startOf("day").toDate();
+	const now = new Date();
+
+	await Request.findOneAndUpdate({
+		userId: user,
+		timestamp: {
+			$gte: startOfDay,
+			$lte: now
+		},
+		completed: false
+	}, {
+		completed: true
+	});
 }
