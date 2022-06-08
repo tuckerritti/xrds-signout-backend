@@ -89,7 +89,7 @@ export async function googleCallback(req: Request, res: Response, next: NextFunc
 			refreshToken
 		})
 	} catch (err: any) {
-		if (err?.response.data.error === "invalid_grant") return res.status(400).json({"error": "ERR_CODE_INVALID"});
+		if (err.response?.data?.error === "invalid_grant") return res.status(400).json({"error": "ERR_CODE_INVALID"});
 
 		return next(err);
 	}

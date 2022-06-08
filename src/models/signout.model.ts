@@ -12,7 +12,7 @@ export interface SignOutInterface {
 }
 
 const schema = new Schema<SignOutInterface>({
-	id: String,
+	id: {type: String, unique: true},
 	userId: String,
 	timestampOut: Date,
 	timestampIn: Date,
