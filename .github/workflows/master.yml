@@ -1,0 +1,42 @@
+name: Deploy master branch to Elastic Beanstalk
+on:
+    push:
+        branches: [ master ]
+jobs:
+    deploy:
+        runs-on: ubuntu-latest
+        env:
+            AWS_ACCESS_KEY_ID: ${{secrets.AWS_ACCESS_ID}}
+            AWS_SECRET_ACCESS_KEY: ${{secrets.AWS_ACCESS_SECRET}}
+            AWS_DEFAULT_REGION: ${{ secrets.AWS_REGION }}
+        steps:
+            -   uses: actions/checkout@v3
+                with:
+                    ref: master
+
+            -   name: Use Node.js 16.x
+                uses: actions/setup-node@v3
+                with:
+                    node-version: 16
+
+            -   run: npm ci
+
+            -   run: npm run build
+
+            -   name: Create ZIP deployment package
+                run: zip -r deployment.zip dist package.json
+
+            -   name: Deploy to S3
+                run: aws s3 cp deployment.zip s3://${{ secrets.PROD_S3_BUCKET }}
+
+            -   name: Create new ElasticBeanstalk version
+                run: |
+                    export AWS_PAGER="" && \
+                    aws elasticbeanstalk create-application-version \
+                    --application-name ${{ secrets.PROD_EB_APP_NAME }} \
+                    --source-bundle S3Bucket="${{ secrets.PROD_S3_BUCKET }}",S3Key="deployment.zip" \
+                    --version-label "ver-${{ github.sha }}" \
+                    --description "commit-sha-${{ github.sha }}"
+
+            -   name: Deploy new ElasticBeanstalk Application Version
+                run: aws elasticbeanstalk update-environment --environment-name ${{ secrets.PROD_EB_ENV_NAME }} --version-label "ver-${{ github.sha }}"
