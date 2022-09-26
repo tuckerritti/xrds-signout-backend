@@ -3,7 +3,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import express from "express";
 import helmet from "helmet";
-import Sentry from "@sentry/node";
+import * as Sentry from "@sentry/node";
 import deserializeUser from "./middleware/deserializeUser";
 import config from "./config";
 import routes from "./routes";
