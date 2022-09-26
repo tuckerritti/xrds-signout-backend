@@ -30,6 +30,8 @@ mongoose.connection.on("disconnected", () => {
 			keepAlive: true,
 			socketTimeoutMS: 3000,
 			connectTimeoutMS: 3000
+		}).catch(err => {
+			console.error(err);
 		});
 	}, 3000);
 })
