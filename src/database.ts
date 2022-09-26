@@ -13,6 +13,8 @@ dayjs.extend(timezone);
 // Connect to database
 mongoose.connect(config.DB_URL!, {
 	keepAlive: true
+}).catch(err => {
+	console.error(err);
 });
 
 // Mongoose error handler
