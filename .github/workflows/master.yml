@@ -23,8 +23,20 @@ jobs:
 
             -   run: npm run build
 
+            -   name: Create .env file
+                run: |
+                    echo "
+                    NODE_ENV=production
+                    DB_URL=${{ secrets.DB_URL }}
+                    GOOGLE_CLIENT_ID=${{ secrets.GOOGLE_CLIENT_ID }}
+                    GOOGLE_CLIENT_SECRET=${{ secrets.GOOGLE_CLIENT_SECRET }}
+                    JWT_SECRET=${{ secrets.JWT_SECRET }}
+                    SENTRY_DSN=https://80cbacac7a8d4bd0a074e65dca8656c1@o498908.ingest.sentry.io/6775507
+                    SITE_URL=signout.tuckerritti.com
+                    " > .env
+
             -   name: Create ZIP deployment package
-                run: zip -r deployment.zip dist package.json
+                run: zip -r deployment.zip dist package.json .env
 
             -   name: Deploy to S3
                 run: aws s3 cp deployment.zip s3://${{ secrets.PROD_S3_BUCKET }}
