@@ -23,7 +23,7 @@ if (config.PRODUCTION) app.use(Sentry.Handlers.requestHandler());
 
 app.use(helmet());
 app.use(cors({
-	origin: `https://${config.SITE_URL}`,
+	origin: [`https://${config.SITE_URL}`, "https://localhost:1234"],
 	credentials: true
 }));
 app.use(cookieParser());
