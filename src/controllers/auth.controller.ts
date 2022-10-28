@@ -62,7 +62,9 @@ export async function googleCallback(req: Request, res: Response, next: NextFunc
 		});
 		const {email, id: googleId, name} = dataResponse.data;
 
-		if (!email.endsWith("xrds.org") && config.PRODUCTION && email !== "tuckerritti@gmail.com") return res.status(401).json({"error": "ERR_UNAUTHORIZED"});
+		const exemptEmails = ["tuckerritti@gmail.com", "tucker@tuckerritti.com", "tucker@tickettutors.com"];
+
+		if (!email.endsWith("xrds.org") && config.PRODUCTION && !exemptEmails.includes(email)) return res.status(401).json({"error": "ERR_UNAUTHORIZED"});
 
 		const user = await createUserIfNotExists(googleId, name);
 

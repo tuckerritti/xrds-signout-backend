@@ -76,7 +76,7 @@ export async function signOutUser(id: string, timestampOut: Date | number, note:
 	const signout = await getUserSignOutStatus(id, timestampOut);
 	if (signout) throw "ERR_USER_SIGNED_OUT";
 
-	const pendingStatus = await findPendingSignOuts(timestampOut);
+	const pendingStatus = await findPendingSignOuts(id, timestampOut);
 	if (pendingStatus) throw "ERR_PENDING_SIGN_OUTS_EXIST";
 
 	// Complete all pending requests for the user
@@ -173,16 +173,18 @@ export async function listUserSignOuts(date: Date): Promise<SignOutWithStatusInt
 }
 
 /**
- * This function will check if any sign outs are present that do not have a timestampIn
+ * This function will check if any sign outs are present that do not have a timestampIn with a user's id
+ * @param user User's ID
  * @param date Current Date
  */
-export async function findPendingSignOuts(date: Date | number): Promise<boolean> {
+export async function findPendingSignOuts(user: string, date: Date | number): Promise<boolean> {
 	const curDate = dayjs(date);
 
 	const startOfDay = curDate.tz(config.TIMEZONE).startOf("day").toDate();
 	const endOfDay = curDate.tz(config.TIMEZONE).endOf("day").toDate();
 
 	const signouts = await SignOut.find({
+		userId: user,
 		timestampOut: {
 			$gte: startOfDay,
 			$lte: endOfDay
