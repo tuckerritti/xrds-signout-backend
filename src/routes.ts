@@ -1,5 +1,5 @@
 import {Express} from "express";
-import {listUsers, signOutUser, signInUser, completeRequest} from "./controllers/admin.controller";
+import {listUsers, signOutUser, signInUser, completeRequest, getSignoutHistory} from "./controllers/admin.controller";
 import {redirectGoogleOAuth, googleCallback, refreshToken} from "./controllers/auth.controller";
 import {getUserStatus, changeSignOutRequest} from "./controllers/user.controller";
 import {requireUser, requireAdmin} from "./middleware/requireUser";
@@ -10,6 +10,7 @@ export default function routes(app: Express) {
 	app.post("/auth/refresh_token", refreshToken);
 
 	app.get("/admin/user/list", requireAdmin, listUsers);
+	app.get("/admin/user/signout_history", requireAdmin, getSignoutHistory);
 	app.post("/admin/user/signout", requireAdmin, signOutUser);
 	app.post("/admin/user/signin", requireAdmin, signInUser);
 	app.post("/admin/user/request/complete", requireAdmin, completeRequest);
