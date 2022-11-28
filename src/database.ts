@@ -284,25 +284,26 @@ async function completeRequestByUser(user: string): Promise<void> {
  * Get all signouts that have been signed in on a current day
  * @param day Date object on the day that the history should be fetched on
  */
-export async function getSignoutHistory(day: Date | null): Promise<{userId: string, timestamp: Date}[]> {
+export async function getSignoutHistory(day: Date | null): Promise<{userId: string, timestampOut: Date, timestampIn: Date}[]> {
 	// If day is passed, create a dayjs object for that date, otherwise create one for now
 	const date = day ? dayjs(day) : dayjs();
 
 	const startOfDay = date.tz(config.TIMEZONE).startOf("day").toDate();
 	const endOfDay = date.tz(config.TIMEZONE).endOf("day").toDate();
 
-	const requests = await Request.find({
-		timestamp: {
+	const requests = await SignOut.find({
+		timestampOut: {
 			$gte: startOfDay,
 			$lte: endOfDay
 		},
-		completed: true
+		timestampIn: {$exists: true}
 	});
 
 	return requests.map(request => {
 		return {
 			userId: request.userId,
-			timestamp: request.timestamp
+			timestampOut: request.timestampOut,
+			timestampIn: request.timestampIn
 		}
 	})
 }

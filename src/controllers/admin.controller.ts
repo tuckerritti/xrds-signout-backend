@@ -75,7 +75,7 @@ export async function getSignoutHistory(req: Request, res: Response, next: NextF
 	}
 
 	try {
-		const history = getSignoutHistory_db(day);
+		const history = await getSignoutHistory_db(day);
 
 		res.status(200).json({history});
 	} catch (err) {
