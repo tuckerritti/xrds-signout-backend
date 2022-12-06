@@ -5,7 +5,8 @@ import {
 	signInUser as signInDb,
 	listUserSignOuts,
 	getAllRequests,
-	completeRequestById
+	completeRequestById,
+	getSignoutHistory as getSignoutHistory_db
 } from "../database";
 import {UserInterface} from "../models/user.model";
 
@@ -48,6 +49,35 @@ export async function listUsers(req: Request, res: Response, next: NextFunction)
 		})
 
 		res.json({users, requests});
+	} catch (err) {
+		return next(err);
+	}
+}
+
+/**
+ * GET
+ * RESTRICTED API - JWT
+ *
+ * Requires:
+ * req.body.day - A date object for the day the user should be signed out, or null for current time
+ *
+ * Get all signouts on a day
+ */
+export async function getSignoutHistory(req: Request, res: Response, next: NextFunction) {
+	const dayString = req.body.day as string | null;
+
+	const day = dayString ? new Date(dayString) : null;
+	if (day !== null) {
+		if (
+			isNaN(day.getTime()) ||
+			(day.getTime() > new Date().getTime())
+		) return res.status(400).json({"error": "ERR_DAY_INVALID"});
+	}
+
+	try {
+		const history = await getSignoutHistory_db(day);
+
+		res.status(200).json({history});
 	} catch (err) {
 		return next(err);
 	}
