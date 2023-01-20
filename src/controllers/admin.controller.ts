@@ -89,7 +89,6 @@ export async function getSignoutHistory(req: Request, res: Response, next: NextF
  *
  * Requires:
  * req.body.user - User to sign out
- * req.body.timestampOut - Timestamp when the user should be signed out
  * req.body.note (optional) - Note to add to the signout
  *
  * Sign out a user
@@ -97,15 +96,12 @@ export async function getSignoutHistory(req: Request, res: Response, next: NextF
 export async function signOutUser(req: Request, res: Response, next: NextFunction) {
 	try {
 		const user = req.body.user;
-		// TODO: Remove timestamp out
-		const timestampOut = Date.parse(req.body.timestampOut);
 		const note = (req.body.note) ? req.body.note.toString() : "";
 
 		if (!user) return res.status(400).json({"error": "ERR_USER_MISSING"});
-		if (isNaN(timestampOut)) return res.status(400).json({"error": "ERR_MALFORMED_TIMESTAMP_OUT"});
 		if (note.length > 255) return res.status(400).json({"error": "ERR_LENGTH_TOO_LONG"});
 
-		await signOutUser_db(user, timestampOut, note);
+		await signOutUser_db(user, note);
 
 		res.json({"success": true});
 	} catch (err) {

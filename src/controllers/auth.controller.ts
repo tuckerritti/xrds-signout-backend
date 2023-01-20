@@ -64,7 +64,7 @@ export async function googleCallback(req: Request, res: Response, next: NextFunc
 
 		const exemptEmails = ["tuckerritti@gmail.com", "tucker@tuckerritti.com", "tucker@tickettutors.com"];
 
-		if (!email.endsWith("xrds.org") && config.PRODUCTION && !exemptEmails.includes(email)) return res.status(401).json({"error": "ERR_UNAUTHORIZED"});
+		if (!email.endsWith("xrds.org") && !exemptEmails.includes(email)) return res.status(401).json({"error": "ERR_UNAUTHORIZED"});
 
 		const user = await createUserIfNotExists(googleId, name);
 

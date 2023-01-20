@@ -69,14 +69,15 @@ export async function getAllUsers(): Promise<HydratedDocument<UserInterface>[]> 
  * Sign out a user
  *
  * @param id UUID of user to sign out
- * @param timestampOut Timestamp where the user is signed out at
  * @param note (optional) Note to add to the signout
  */
-export async function signOutUser(id: string, timestampOut: Date | number, note: string): Promise<void> {
-	const signout = await getUserSignOutStatus(id, timestampOut);
+export async function signOutUser(id: string, note: string): Promise<void> {
+	const now = new Date();
+
+	const signout = await getUserSignOutStatus(id, now);
 	if (signout) throw "ERR_USER_SIGNED_OUT";
 
-	const pendingStatus = await findPendingSignOuts(id, timestampOut);
+	const pendingStatus = await findPendingSignOuts(id, now);
 	if (pendingStatus) throw "ERR_PENDING_SIGN_OUTS_EXIST";
 
 	// Complete all pending requests for the user
@@ -84,7 +85,7 @@ export async function signOutUser(id: string, timestampOut: Date | number, note:
 
 	await SignOut.create({
 		userId: id,
-		timestampOut,
+		timestampOut: now,
 		note
 	})
 
