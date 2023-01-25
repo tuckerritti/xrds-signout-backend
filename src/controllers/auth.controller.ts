@@ -9,7 +9,7 @@ import {createUserIfNotExists, getUser} from "../database";
  * Generates the URL for Google OAUTH
  */
 export function redirectGoogleOAuth(req: Request, res: Response) {
-	const redirect = `https://${config.SITE_URL}/callback.html`;
+	const redirect = `https://${config.SITE_URL}/callback`;
 	let url = "https://accounts.google.com/o/oauth2/auth";
 
 	const params = {
@@ -43,7 +43,7 @@ export async function googleCallback(req: Request, res: Response, next: NextFunc
 		code,
 		client_id: config.GOOGLE_CLIENT_ID,
 		client_secret: config.GOOGLE_CLIENT_SECRET,
-		redirect_uri: `https://${config.SITE_URL}/callback.html`,
+		redirect_uri: `https://${config.SITE_URL}/callback`,
 		grant_type: "authorization_code"
 	});
 
