@@ -24,7 +24,9 @@ export async function getUserStatus(req: Request, res: Response, next: NextFunct
 
 		res.json({
 			status: true,
-			timestampOut: signout!.timestampOut
+			request: false,
+			lunch: signout.note.includes("Lunch"),
+			timestampOut: signout.timestampOut
 		});
 	} catch (err) {
 		return next(err);
