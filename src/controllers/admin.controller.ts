@@ -6,7 +6,7 @@ import {
 	listUserSignOuts,
 	getAllRequests,
 	completeRequestById,
-	getSignoutHistory as getSignoutHistory_db
+	getSignoutHistory
 } from "../database";
 import {UserInterface} from "../models/user.model";
 
@@ -25,28 +25,15 @@ export async function listUsers(req: Request, res: Response, next: NextFunction)
 		// Grab all users from the database
 		const [
 			usersDocument,
-			signouts,
 			requestsDocument
 		] = await Promise.all([
 			getAllUsers(),
-			listUserSignOuts(new Date()),
 			getAllRequests()
 		]);
 
 		// Convert mongoose hydrated document array to a plain object array
 		const users: SignOutUserInterface[] = usersDocument.map(e => e.toObject());
 		const requests = requestsDocument.map(e => e.toObject());
-
-		signouts!.forEach(signout => {
-			// Find the user index from the users array
-			const userIndex = users!.findIndex(e => e.id === signout.userId);
-
-			// Make sure the user exists, otherwise skip
-			if (userIndex === -1) return;
-
-			// Add the signout to the user
-			users[userIndex].signout = signout;
-		})
 
 		res.json({users, requests});
 	} catch (err) {
@@ -59,12 +46,12 @@ export async function listUsers(req: Request, res: Response, next: NextFunction)
  * RESTRICTED API - JWT
  *
  * Requires:
- * req.body.day - A date object for the day the user should be signed out, or null for current time
+ * req.body.day - A date object for the day the history should be retrieved on, or null for current time
  *
  * Get all signouts on a day
  */
-export async function getSignoutHistory(req: Request, res: Response, next: NextFunction) {
-	const dayString = req.body.day as string | null;
+export async function listSignouts(req: Request, res: Response, next: NextFunction) {
+	const dayString = req.query.day as string | null;
 
 	const day = dayString ? new Date(dayString) : null;
 	if (day !== null) {
@@ -75,9 +62,10 @@ export async function getSignoutHistory(req: Request, res: Response, next: NextF
 	}
 
 	try {
-		const history = await getSignoutHistory_db(day);
+		const history = await getSignoutHistory(day);
+		const signouts = await listUserSignOuts(day);
 
-		res.status(200).json({history});
+		res.status(200).json({history, signouts});
 	} catch (err) {
 		return next(err);
 	}
