@@ -143,15 +143,15 @@ export interface SignOutWithStatusInterface extends SignOutInterface {
  * List all sign outs that are currently active on {date}
  * @param date Date to find sign outs in
  */
-export async function listUserSignOuts(date: Date): Promise<SignOutWithStatusInterface[]> {
-	const curDate = dayjs(date);
+export async function listUserSignOuts(date: Date | null): Promise<SignOutWithStatusInterface[]> {
+	const curDate = date ? dayjs(date) : dayjs();
 
 	const startOfDay = curDate.tz(config.TIMEZONE).startOf("day").toDate();
 
 	const signouts = await SignOut.find({
 		timestampOut: {
 			$gte: startOfDay,
-			$lte: date
+			$lte: curDate.toDate()
 		}
 	});
 
@@ -159,7 +159,7 @@ export async function listUserSignOuts(date: Date): Promise<SignOutWithStatusInt
 
 	signouts.forEach(signout => {
 		// If a sign in timestamp is filed: check if current date is within two constraints. If it is not, skip
-		if (signout.timestampIn && date > signout.timestampIn) return;
+		if (signout.timestampIn && curDate.toDate() > signout.timestampIn) return;
 
 		toReturn.push({
 			// The triple dot notation takes all objects inside the object that is returned from toObject(), and puts
