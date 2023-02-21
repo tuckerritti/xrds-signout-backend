@@ -1,15 +1,15 @@
 import bodyParser from "body-parser";
 import cors from "cors";
-import cookieParser from "cookie-parser";
 import express from "express";
 import helmet from "helmet";
 import * as Sentry from "@sentry/node";
-import deserializeUser from "./middleware/deserializeUser";
 import config from "./config";
 import routes from "./routes";
 import errorHandler from "./middleware/errorHandler";
 import * as devcert from "devcert";
 import * as https from "https";
+import session from "express-session";
+import {sessionStore} from "./database";
 
 const app = express();
 
@@ -24,13 +24,28 @@ app.enable("trust proxy");
 if (config.PRODUCTION) app.use(Sentry.Handlers.requestHandler());
 
 app.use(helmet());
+
 app.use(cors({
 	origin: [`https://${config.SITE_URL}`, "https://localhost:1234"],
 	credentials: true
 }));
-app.use(cookieParser());
+
+const oneYearInMilliseconds = 31557600000;
+
+app.use(session({
+	cookie: {
+		secure: true,
+		httpOnly: true,
+		sameSite: "strict",
+		maxAge: oneYearInMilliseconds
+	},
+	secret: config.SESSION_SECRET!,
+	store: sessionStore,
+	resave: false,
+	saveUninitialized: false
+}));
+
 app.use(bodyParser.json());
-app.use(deserializeUser);
 
 routes(app);
 

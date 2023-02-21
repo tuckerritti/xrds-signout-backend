@@ -16,7 +16,7 @@ interface SignOutUserInterface extends UserInterface {
 
 /**
  * GET
- * RESTRICTED API - JWT
+ * RESTRICTED API 
  *
  * List all users in the database that are not admin with their signout status and requests
  */
@@ -43,7 +43,7 @@ export async function listUsers(req: Request, res: Response, next: NextFunction)
 
 /**
  * GET
- * RESTRICTED API - JWT
+ * RESTRICTED API 
  *
  * Requires:
  * req.body.day - A date object for the day the history should be retrieved on, or null for current time
@@ -73,7 +73,7 @@ export async function listSignouts(req: Request, res: Response, next: NextFuncti
 
 /**
  * POST
- * RESTRICTED API - JWT
+ * RESTRICTED API 
  *
  * Requires:
  * req.body.user - User to sign out
@@ -102,7 +102,7 @@ export async function signOutUser(req: Request, res: Response, next: NextFunctio
 
 /**
  * POST
- * RESTRICTED API - JWT
+ * RESTRICTED API 
  *
  * Requires:
  * req.body.user
@@ -130,7 +130,7 @@ export async function signInUser(req: Request, res: Response, next: NextFunction
 
 /**
  * POST
- * RESTRICTED API - JWT
+ * RESTRICTED API 
  *
  * Requires:
  * req.body.id - Request id

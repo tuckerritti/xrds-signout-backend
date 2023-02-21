@@ -2,6 +2,8 @@ import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import timezone from "dayjs/plugin/timezone";
 import mongoose, {HydratedDocument} from "mongoose";
+import session from "express-session";
+import {default as connectMongoDBSession} from "connect-mongodb-session";
 import config from "./config";
 import User, {UserInterface} from "./models/user.model";
 import SignOut, {SignOutInterface} from "./models/signout.model";
@@ -9,6 +11,19 @@ import Request, {RequestInterface} from "./models/request.model";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
+
+// Connect session module to database
+const MongoDBStore = connectMongoDBSession(session);
+const sessionStore = new MongoDBStore({
+	uri: config.DB_URL!,
+	collection: "sessions"
+});
+
+sessionStore.on("error", function (err) {
+	console.error(err);
+});
+
+export {sessionStore};
 
 // Connect to database
 mongoose.connect(config.DB_URL!, {

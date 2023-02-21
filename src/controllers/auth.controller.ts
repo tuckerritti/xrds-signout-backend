@@ -1,9 +1,8 @@
 import axios from "axios";
 import {Request, Response, NextFunction} from "express";
 import {stringify} from "query-string";
-import {signJWT, verifyJWT, hashFingerprint, generateFingerprint} from "../utils/jwt.util";
 import config from "../config";
-import {createUserIfNotExists, getUser} from "../database";
+import {createUserIfNotExists} from "../database";
 
 /**
  * Generates the URL for Google OAUTH
@@ -68,28 +67,10 @@ export async function googleCallback(req: Request, res: Response, next: NextFunc
 
 		const user = await createUserIfNotExists(googleId, name);
 
-		// Generate JWT fingerprint
-		const {fingerprint, hashedFingerprint} = generateFingerprint();
+		// Load user into session
+		req.session.userId = user.id;
 
-		// Set hardened fingerprint cookie
-		const oneYearInMilliseconds = 31557600000;
-		res.cookie("__Secure-Fingerprint", fingerprint, {
-			httpOnly: true,
-			secure: true,
-			sameSite: "strict",
-			maxAge: oneYearInMilliseconds
-		});
-
-		const accessToken = signJWT(user!.generateJWTPayload(hashedFingerprint), config.JWT_ACCESS_TOKEN_EXPIRY);
-		const refreshToken = signJWT({
-			id: user!.id,
-			fingerprint: hashedFingerprint
-		}, config.JWT_REFRESH_TOKEN_EXPIRY);
-
-		res.json({
-			accessToken,
-			refreshToken
-		})
+		res.sendStatus(201);
 	} catch (err: any) {
 		if (err.response?.data?.error === "invalid_grant") return res.status(400).json({"error": "ERR_CODE_INVALID"});
 
@@ -98,49 +79,12 @@ export async function googleCallback(req: Request, res: Response, next: NextFunc
 }
 
 /**
- * Generate a new access token using a refresh token
+ * Logout a user by deleting their session
  */
-export async function refreshToken(req: Request, res: Response, next: NextFunction) {
-	try {
-		const {token} = req.body;
-		if (!token) return res.status(400).json({"error": "ERR_TOKEN_MISSING"});
+export async function logout(req: Request, res: Response, next: NextFunction) {
+	req.session.destroy((err => {
+		if (err) return next(err);
 
-		const fingerprintCookie = req.cookies["__Secure-Fingerprint"];
-		if (!fingerprintCookie) return res.status(400).json({"error": "ERR_FINGERPRINT_MISSING"});
-
-		const payload = verifyJWT(token);
-		if (!payload) return res.status(401).json({"error": "ERR_TOKEN_EXPIRED"});
-
-		// Compare hashed jwt payload fingerprint to hashed cookie fingerprint
-		if (payload.fingerprint !== hashFingerprint(fingerprintCookie))
-			return res.status(403).json({"error": "ERR_FINGERPRINT_MISMATCH"});
-
-		const user = await getUser(payload.id);
-		if (!user) return next("User was not found when refreshing tokens");
-
-		// Generate JWT fingerprint
-		const {fingerprint, hashedFingerprint} = generateFingerprint();
-
-		// Set hardened fingerprint cookie
-		const oneYearInMilliseconds = 31557600000;
-		res.cookie("__Secure-Fingerprint", fingerprint, {
-			httpOnly: true,
-			secure: true,
-			sameSite: "strict",
-			maxAge: oneYearInMilliseconds
-		});
-
-		const accessToken = signJWT(user.generateJWTPayload(hashedFingerprint), config.JWT_ACCESS_TOKEN_EXPIRY);
-		const refreshToken = signJWT({
-			id: user.id,
-			fingerprint: hashedFingerprint
-		}, config.JWT_REFRESH_TOKEN_EXPIRY);
-
-		return res.json({
-			accessToken,
-			refreshToken
-		});
-	} catch (err) {
-		return next(err);
-	}
+		res.sendStatus(201);
+	}));
 }

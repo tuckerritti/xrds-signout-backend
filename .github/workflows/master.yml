@@ -30,7 +30,7 @@ jobs:
                     DB_URL=${{ secrets.DB_URL }}
                     GOOGLE_CLIENT_ID=${{ secrets.GOOGLE_CLIENT_ID }}
                     GOOGLE_CLIENT_SECRET=${{ secrets.GOOGLE_CLIENT_SECRET }}
-                    JWT_SECRET=${{ secrets.JWT_SECRET }}
+                    SESSION_SECRET=${{ secrets.SESSION_SECRET }}
                     SENTRY_DSN=https://80cbacac7a8d4bd0a074e65dca8656c1@o498908.ingest.sentry.io/6775507
                     SITE_URL=signout.tuckerritti.com
                     " > .env
