@@ -12,18 +12,11 @@ export interface SignOutInterface {
 }
 
 const schema = new Schema<SignOutInterface>({
-	id: {type: String, unique: true},
+	id: {type: String, unique: true, default: uuid},
 	userId: String,
 	timestampOut: Date,
 	timestampIn: Date,
 	note: String
-});
-
-schema.pre<SignOutInterface>("save", function (next) {
-	let self = this;
-
-	self.id = uuid();
-	next();
 });
 
 const SignOut = model<SignOutInterface>("Signout", schema);
