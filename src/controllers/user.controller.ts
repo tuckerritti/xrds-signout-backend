@@ -40,10 +40,19 @@ export async function getUserStatus(req: Request, res: Response, next: NextFunct
  * Flips a sign out request between true and false. Requires the user to be signed in
  */
 export async function changeSignOutRequest(req: Request, res: Response, next: NextFunction) {
+	const {type} = req.body;
+
+	if (
+		!type
+		|| (type !== "LUNCH" && type !== "DAY")
+	) return res.status(400).json({"error": "ERR_MALFORMED_REQUEST"});
+
 	try {
 		if (await getUserSignOutStatus(req.session.userId!, new Date())) return res.status(400).json({"error": "ERR_USER_SIGNED_OUT"});
 
-		res.json({status: await changeSignOutRequest_db(req.session.userId!)});
+		const status = await changeSignOutRequest_db(req.session.userId!, type);
+
+		res.json({status});
 	} catch (err) {
 		return next(err);
 	}

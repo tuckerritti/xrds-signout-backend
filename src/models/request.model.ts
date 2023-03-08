@@ -7,6 +7,7 @@ export interface RequestInterface {
 	id: string;
 	userId: string;
 	timestamp: Date;
+	note: string;
 	completed: boolean;
 }
 
@@ -14,6 +15,7 @@ const schema = new Schema<RequestInterface>({
 	id: {type: String, unique: true, default: uuid},
 	userId: String,
 	timestamp: Date,
+	note: String,
 	completed: {type: Boolean, default: false}
 });
 

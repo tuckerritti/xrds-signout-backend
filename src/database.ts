@@ -218,13 +218,14 @@ export async function findPendingSignOuts(user: string, date: Date | number): Pr
 /**
  * Request a sign out for a user
  * @param user User ID
+ * @param note Note to attach to request
  * @returns New status of the request
  */
-export async function changeSignOutRequest(user: string): Promise<boolean> {
+export async function changeSignOutRequest(user: string, note: string): Promise<boolean> {
 	const id = await getUserRequestStatus(user);
 
 	if (!id) {
-		await Request.create({userId: user, timestamp: new Date()});
+		await Request.create({userId: user, timestamp: new Date(), note});
 		return true;
 	} else {
 		await Request.findOneAndUpdate({id}, {completed: true});
