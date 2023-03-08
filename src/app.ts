@@ -42,7 +42,8 @@ app.use(session({
 	secret: config.SESSION_SECRET!,
 	store: sessionStore,
 	resave: false,
-	saveUninitialized: false
+	saveUninitialized: false,
+	name: "session"
 }));
 
 app.use(bodyParser.json());
