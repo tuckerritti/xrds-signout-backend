@@ -77,7 +77,7 @@ export async function getUser(id: string): Promise<HydratedDocument<UserInterfac
  * Get all users from the database
  */
 export async function getAllUsers(): Promise<HydratedDocument<UserInterface>[]> {
-	return User.find({admin: false});
+	return User.find({});
 }
 
 /**
