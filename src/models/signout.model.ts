@@ -6,17 +6,19 @@ export interface SignOutInterface {
 	_id?: ObjectId;
 	id: string;
 	userId: string;
+	adminId: string;
 	timestampOut: Date;
-	timestampIn: Date;
+	timestampIn?: Date;
 	note: string;
 }
 
 const schema = new Schema<SignOutInterface>({
 	id: {type: String, unique: true, default: uuid},
-	userId: String,
-	timestampOut: Date,
+	userId: {type: String, required: true},
+	adminId: {type: String, required: true},
+	timestampOut: {type: Date, required: true},
 	timestampIn: Date,
-	note: String
+	note: {type: String, default: ""}
 });
 
 const SignOut = model<SignOutInterface>("Signout", schema);

@@ -89,7 +89,7 @@ export async function signOutUser(req: Request, res: Response, next: NextFunctio
 		if (!user) return res.status(400).json({"error": "ERR_USER_MISSING"});
 		if (note.length > 255) return res.status(400).json({"error": "ERR_LENGTH_TOO_LONG"});
 
-		await signOutUser_db(user, note);
+		await signOutUser_db(user, req.session.userId!, note);
 
 		res.json({"success": true});
 	} catch (err) {

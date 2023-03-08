@@ -84,9 +84,10 @@ export async function getAllUsers(): Promise<HydratedDocument<UserInterface>[]> 
  * Sign out a user
  *
  * @param id UUID of user to sign out
+ * @param adminId ID of admin signing user out
  * @param note (optional) Note to add to the signout
  */
-export async function signOutUser(id: string, note: string): Promise<void> {
+export async function signOutUser(id: string, adminId: string, note: string): Promise<void> {
 	const now = new Date();
 
 	const signout = await getUserSignOutStatus(id, now);
@@ -100,6 +101,7 @@ export async function signOutUser(id: string, note: string): Promise<void> {
 
 	await SignOut.create({
 		userId: id,
+		adminId,
 		timestampOut: now,
 		note
 	})
@@ -320,7 +322,7 @@ export async function getSignoutHistory(day: Date | null): Promise<{userId: stri
 		return {
 			userId: request.userId,
 			timestampOut: request.timestampOut,
-			timestampIn: request.timestampIn
+			timestampIn: request.timestampIn!
 		}
 	})
 }
