@@ -152,42 +152,24 @@ export async function getUserSignOutStatus(id: string, date: Date | number): Pro
 	return null;
 }
 
-export interface SignOutWithStatusInterface extends SignOutInterface {
-	status: boolean // If user is signed out or not
-}
-
 /**
  * List all sign outs that are currently active on {date}
  * @param date Date to find sign outs in
  */
-export async function listUserSignOuts(date: Date | null): Promise<SignOutWithStatusInterface[]> {
+export async function listUserSignOuts(date: Date | null): Promise<HydratedDocument<SignOutInterface>[]> {
 	const curDate = date ? dayjs(date) : dayjs();
 
 	const startOfDay = curDate.tz(config.TIMEZONE).startOf("day").toDate();
 
-	const signouts = await SignOut.find({
+	return SignOut.find({
 		timestampOut: {
 			$gte: startOfDay,
 			$lte: curDate.toDate()
+		},
+		timestampIn: {
+			$exists: false
 		}
 	});
-
-	let toReturn: SignOutWithStatusInterface[] = [];
-
-	signouts.forEach(signout => {
-		// If a sign in timestamp is filed: check if current date is within two constraints. If it is not, skip
-		if (signout.timestampIn && curDate.toDate() > signout.timestampIn) return;
-
-		toReturn.push({
-			// The triple dot notation takes all objects inside the object that is returned from toObject(), and puts
-			// them in the top level object. For example, instead of the pushed object looking like {signout: {SOME: RANDOM, DATA: HERE}, status: true},
-			// it looks like {SOME: RANDOM, DATA: HERE, status: true}
-			...signout.toObject(),
-			status: true
-		})
-	});
-
-	return toReturn;
 }
 
 /**
@@ -303,26 +285,18 @@ async function completeRequestByUser(user: string): Promise<void> {
  * Get all signouts that have been signed in on a current day
  * @param day Date object on the day that the history should be fetched on
  */
-export async function getSignoutHistory(day: Date | null): Promise<{userId: string, timestampOut: Date, timestampIn: Date}[]> {
+export async function getSignoutHistory(day: Date | null): Promise<HydratedDocument<SignOutInterface>[]> {
 	// If day is passed, create a dayjs object for that date, otherwise create one for now
 	const date = day ? dayjs(day) : dayjs();
 
 	const startOfDay = date.tz(config.TIMEZONE).startOf("day").toDate();
 	const endOfDay = date.tz(config.TIMEZONE).endOf("day").toDate();
 
-	const requests = await SignOut.find({
+	return SignOut.find({
 		timestampOut: {
 			$gte: startOfDay,
 			$lte: endOfDay
 		},
 		timestampIn: {$exists: true}
 	});
-
-	return requests.map(request => {
-		return {
-			userId: request.userId,
-			timestampOut: request.timestampOut,
-			timestampIn: request.timestampIn!
-		}
-	})
 }
