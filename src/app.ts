@@ -10,6 +10,7 @@ import * as devcert from "devcert";
 import * as https from "https";
 import session from "express-session";
 import {sessionStore} from "./database";
+import nocache from "nocache";
 
 const app = express();
 
@@ -47,6 +48,8 @@ app.use(session({
 }));
 
 app.use(bodyParser.json());
+
+app.use(nocache());
 
 routes(app);
 
