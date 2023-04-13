@@ -8,13 +8,15 @@ export interface UserInterface {
 	googleId: string;
 	admin: boolean;
 	name: string;
+	email: string;
 }
 
 const schema = new Schema<UserInterface>({
 	id: {type: String, unique: true, default: uuid},
 	googleId: {type: String, required: true, unique: true},
 	admin: {type: Boolean, default: false},
-	name: {type: String, required: true}
+	name: {type: String, required: true},
+	email: {type: String, required: true}
 });
 
 const User = model<UserInterface>("User", schema);

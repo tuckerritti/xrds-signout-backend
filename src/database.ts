@@ -52,16 +52,24 @@ mongoose.connection.on("disconnected", () => {
 })
 
 /**
- * Create a user if they do not already exist in the database
+ * Create a user if they do not already exist in the database, otherwise update their email and name
  *
  * @param googleId ID from Google's servers
  * @param name User's full name
+ * @param email Email of user
  */
-export async function createUserIfNotExists(googleId: string, name: string): Promise<HydratedDocument<UserInterface>> {
+export async function createOrUpdateUser(googleId: string, name: string, email: string): Promise<HydratedDocument<UserInterface>> {
 	const user = await User.findOne({googleId});
-	if (user) return user;
+	if (user) {
+		user.email = email;
+		user.name = name;
 
-	return User.create({googleId, name});
+		await user.save();
+
+		return user;
+	}
+
+	return User.create({googleId, name, email});
 }
 
 /**

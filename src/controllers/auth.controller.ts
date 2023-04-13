@@ -2,7 +2,7 @@ import axios from "axios";
 import {Request, Response, NextFunction} from "express";
 import {stringify} from "query-string";
 import config from "../config";
-import {createUserIfNotExists} from "../database";
+import {createOrUpdateUser} from "../database";
 
 /**
  * Generates the URL for Google OAUTH
@@ -65,7 +65,7 @@ export async function googleCallback(req: Request, res: Response, next: NextFunc
 
 		if (!email.endsWith("xrds.org") && !exemptEmails.includes(email)) return res.status(401).json({"error": "ERR_UNAUTHORIZED"});
 
-		const user = await createUserIfNotExists(googleId, name);
+		const user = await createOrUpdateUser(googleId, name, email);
 
 		// Load user into session
 		req.session.userId = user.id;
