@@ -2,6 +2,8 @@ import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import timezone from "dayjs/plugin/timezone";
 import mongoose, {HydratedDocument} from "mongoose";
+import session from "express-session";
+import {default as connectMongoDBSession} from "connect-mongodb-session";
 import config from "./config";
 import User, {UserInterface} from "./models/user.model";
 import SignOut, {SignOutInterface} from "./models/signout.model";
@@ -9,6 +11,19 @@ import Request, {RequestInterface} from "./models/request.model";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
+
+// Connect session module to database
+const MongoDBStore = connectMongoDBSession(session);
+const sessionStore = new MongoDBStore({
+	uri: config.DB_URL!,
+	collection: "sessions"
+});
+
+sessionStore.on("error", function (err) {
+	console.error(err);
+});
+
+export {sessionStore};
 
 // Connect to database
 mongoose.connect(config.DB_URL!, {
@@ -37,16 +52,24 @@ mongoose.connection.on("disconnected", () => {
 })
 
 /**
- * Create a user if they do not already exist in the database
+ * Create a user if they do not already exist in the database, otherwise update their email and name
  *
  * @param googleId ID from Google's servers
  * @param name User's full name
+ * @param email Email of user
  */
-export async function createUserIfNotExists(googleId: string, name: string): Promise<HydratedDocument<UserInterface>> {
+export async function createOrUpdateUser(googleId: string, name: string, email: string): Promise<HydratedDocument<UserInterface>> {
 	const user = await User.findOne({googleId});
-	if (user) return user;
+	if (user) {
+		user.email = email;
+		user.name = name;
 
-	return User.create({googleId, name});
+		await user.save();
+
+		return user;
+	}
+
+	return User.create({googleId, name, email});
 }
 
 /**
@@ -62,16 +85,17 @@ export async function getUser(id: string): Promise<HydratedDocument<UserInterfac
  * Get all users from the database
  */
 export async function getAllUsers(): Promise<HydratedDocument<UserInterface>[]> {
-	return User.find({admin: false});
+	return User.find({});
 }
 
 /**
  * Sign out a user
  *
  * @param id UUID of user to sign out
+ * @param adminId ID of admin signing user out
  * @param note (optional) Note to add to the signout
  */
-export async function signOutUser(id: string, note: string): Promise<void> {
+export async function signOutUser(id: string, adminId: string, note: string): Promise<void> {
 	const now = new Date();
 
 	const signout = await getUserSignOutStatus(id, now);
@@ -85,6 +109,7 @@ export async function signOutUser(id: string, note: string): Promise<void> {
 
 	await SignOut.create({
 		userId: id,
+		adminId,
 		timestampOut: now,
 		note
 	})
@@ -135,42 +160,24 @@ export async function getUserSignOutStatus(id: string, date: Date | number): Pro
 	return null;
 }
 
-export interface SignOutWithStatusInterface extends SignOutInterface {
-	status: boolean // If user is signed out or not
-}
-
 /**
  * List all sign outs that are currently active on {date}
  * @param date Date to find sign outs in
  */
-export async function listUserSignOuts(date: Date | null): Promise<SignOutWithStatusInterface[]> {
+export async function listUserSignOuts(date: Date | null): Promise<HydratedDocument<SignOutInterface>[]> {
 	const curDate = date ? dayjs(date) : dayjs();
 
 	const startOfDay = curDate.tz(config.TIMEZONE).startOf("day").toDate();
 
-	const signouts = await SignOut.find({
+	return SignOut.find({
 		timestampOut: {
 			$gte: startOfDay,
 			$lte: curDate.toDate()
+		},
+		timestampIn: {
+			$exists: false
 		}
 	});
-
-	let toReturn: SignOutWithStatusInterface[] = [];
-
-	signouts.forEach(signout => {
-		// If a sign in timestamp is filed: check if current date is within two constraints. If it is not, skip
-		if (signout.timestampIn && curDate.toDate() > signout.timestampIn) return;
-
-		toReturn.push({
-			// The triple dot notation takes all objects inside the object that is returned from toObject(), and puts
-			// them in the top level object. For example, instead of the pushed object looking like {signout: {SOME: RANDOM, DATA: HERE}, status: true},
-			// it looks like {SOME: RANDOM, DATA: HERE, status: true}
-			...signout.toObject(),
-			status: true
-		})
-	});
-
-	return toReturn;
 }
 
 /**
@@ -203,13 +210,14 @@ export async function findPendingSignOuts(user: string, date: Date | number): Pr
 /**
  * Request a sign out for a user
  * @param user User ID
+ * @param note Note to attach to request
  * @returns New status of the request
  */
-export async function changeSignOutRequest(user: string): Promise<boolean> {
+export async function changeSignOutRequest(user: string, note: string): Promise<boolean> {
 	const id = await getUserRequestStatus(user);
 
 	if (!id) {
-		await Request.create({userId: user, timestamp: new Date()});
+		await Request.create({userId: user, timestamp: new Date(), note});
 		return true;
 	} else {
 		await Request.findOneAndUpdate({id}, {completed: true});
@@ -285,26 +293,18 @@ async function completeRequestByUser(user: string): Promise<void> {
  * Get all signouts that have been signed in on a current day
  * @param day Date object on the day that the history should be fetched on
  */
-export async function getSignoutHistory(day: Date | null): Promise<{userId: string, timestampOut: Date, timestampIn: Date}[]> {
+export async function getSignoutHistory(day: Date | null): Promise<HydratedDocument<SignOutInterface>[]> {
 	// If day is passed, create a dayjs object for that date, otherwise create one for now
 	const date = day ? dayjs(day) : dayjs();
 
 	const startOfDay = date.tz(config.TIMEZONE).startOf("day").toDate();
 	const endOfDay = date.tz(config.TIMEZONE).endOf("day").toDate();
 
-	const requests = await SignOut.find({
+	return SignOut.find({
 		timestampOut: {
 			$gte: startOfDay,
 			$lte: endOfDay
 		},
 		timestampIn: {$exists: true}
 	});
-
-	return requests.map(request => {
-		return {
-			userId: request.userId,
-			timestampOut: request.timestampOut,
-			timestampIn: request.timestampIn
-		}
-	})
 }

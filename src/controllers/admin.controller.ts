@@ -8,34 +8,22 @@ import {
 	completeRequestById,
 	getSignoutHistory
 } from "../database";
-import {UserInterface} from "../models/user.model";
-
-interface SignOutUserInterface extends UserInterface {
-	signout?: Object
-}
 
 /**
  * GET
- * RESTRICTED API - JWT
+ * RESTRICTED API 
  *
- * List all users in the database that are not admin with their signout status and requests
+ * List all users in the database that are not admin with their signout status
  */
 export async function listUsers(req: Request, res: Response, next: NextFunction) {
 	try {
 		// Grab all users from the database
-		const [
-			usersDocument,
-			requestsDocument
-		] = await Promise.all([
-			getAllUsers(),
-			getAllRequests()
-		]);
+		const usersDocument = await getAllUsers();
 
 		// Convert mongoose hydrated document array to a plain object array
-		const users: SignOutUserInterface[] = usersDocument.map(e => e.toObject());
-		const requests = requestsDocument.map(e => e.toObject());
+		const users = usersDocument.map(e => e.toObject());
 
-		res.json({users, requests});
+		res.json({users});
 	} catch (err) {
 		return next(err);
 	}
@@ -43,12 +31,30 @@ export async function listUsers(req: Request, res: Response, next: NextFunction)
 
 /**
  * GET
- * RESTRICTED API - JWT
+ * RESTRICTED API
+ *
+ * List all requests
+ */
+export async function listRequests(req: Request, res: Response, next: NextFunction) {
+	try {
+		const requestsDocument = await getAllRequests();
+
+		const requests = requestsDocument.map(e => e.toObject());
+
+		res.json({requests});
+	} catch (err) {
+		return next(err);
+	}
+}
+
+/**
+ * GET
+ * RESTRICTED API 
  *
  * Requires:
  * req.body.day - A date object for the day the history should be retrieved on, or null for current time
  *
- * Get all signouts on a day
+ * Get all signouts on a day, both pending and completed
  */
 export async function listSignouts(req: Request, res: Response, next: NextFunction) {
 	const dayString = req.query.day as string | null;
@@ -73,7 +79,7 @@ export async function listSignouts(req: Request, res: Response, next: NextFuncti
 
 /**
  * POST
- * RESTRICTED API - JWT
+ * RESTRICTED API 
  *
  * Requires:
  * req.body.user - User to sign out
@@ -89,7 +95,7 @@ export async function signOutUser(req: Request, res: Response, next: NextFunctio
 		if (!user) return res.status(400).json({"error": "ERR_USER_MISSING"});
 		if (note.length > 255) return res.status(400).json({"error": "ERR_LENGTH_TOO_LONG"});
 
-		await signOutUser_db(user, note);
+		await signOutUser_db(user, req.session.userId!, note);
 
 		res.json({"success": true});
 	} catch (err) {
@@ -102,7 +108,7 @@ export async function signOutUser(req: Request, res: Response, next: NextFunctio
 
 /**
  * POST
- * RESTRICTED API - JWT
+ * RESTRICTED API 
  *
  * Requires:
  * req.body.user
@@ -130,7 +136,7 @@ export async function signInUser(req: Request, res: Response, next: NextFunction
 
 /**
  * POST
- * RESTRICTED API - JWT
+ * RESTRICTED API 
  *
  * Requires:
  * req.body.id - Request id

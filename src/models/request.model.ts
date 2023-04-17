@@ -7,21 +7,16 @@ export interface RequestInterface {
 	id: string;
 	userId: string;
 	timestamp: Date;
+	note: string;
 	completed: boolean;
 }
 
 const schema = new Schema<RequestInterface>({
-	id: {type: String, unique: true},
+	id: {type: String, unique: true, default: uuid},
 	userId: String,
 	timestamp: Date,
+	note: String,
 	completed: {type: Boolean, default: false}
-});
-
-schema.pre<RequestInterface>("save", function (next) {
-	let self = this;
-
-	self.id = uuid();
-	next();
 });
 
 const request = model<RequestInterface>("Request", schema);

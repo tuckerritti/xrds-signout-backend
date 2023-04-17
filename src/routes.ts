@@ -1,7 +1,14 @@
 import {Express, Request, Response} from "express";
-import {listUsers, listSignouts, signOutUser, signInUser, completeRequest} from "./controllers/admin.controller";
-import {redirectGoogleOAuth, googleCallback, refreshToken} from "./controllers/auth.controller";
-import {getUserStatus, changeSignOutRequest} from "./controllers/user.controller";
+import {
+	listUsers,
+	listRequests,
+	listSignouts,
+	signOutUser,
+	signInUser,
+	completeRequest
+} from "./controllers/admin.controller";
+import {redirectGoogleOAuth, googleCallback, logout} from "./controllers/auth.controller";
+import {getUserStatus, changeSignOutRequest, getUser} from "./controllers/user.controller";
 import {requireUser, requireAdmin} from "./middleware/requireUser";
 
 export default function routes(app: Express) {
@@ -11,14 +18,16 @@ export default function routes(app: Express) {
 
 	app.get("/auth/login/google", redirectGoogleOAuth);
 	app.post("/auth/login/google/callback", googleCallback);
-	app.post("/auth/refresh_token", refreshToken);
+	app.post("/auth/logout", requireUser, logout);
 
 	app.get("/admin/user/list", requireAdmin, listUsers);
+	app.get("/admin/user/list_requests", requireAdmin, listRequests);
 	app.get("/admin/user/list_signouts", requireAdmin, listSignouts);
 	app.post("/admin/user/signout", requireAdmin, signOutUser);
 	app.post("/admin/user/signin", requireAdmin, signInUser);
 	app.post("/admin/user/request/complete", requireAdmin, completeRequest);
 
+	app.get("/user", requireUser, getUser);
 	app.get("/user/status", requireUser, getUserStatus);
 	app.post("/user/request", requireUser, changeSignOutRequest);
 
