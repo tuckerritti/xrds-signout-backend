@@ -9,7 +9,9 @@ import {
 } from "./controllers/admin.controller";
 import {redirectGoogleOAuth, googleCallback, logout} from "./controllers/auth.controller";
 import {getUserStatus, changeSignOutRequest, getUser} from "./controllers/user.controller";
+import {signInUserViaKiosk} from "./controllers/kiosk.controller";
 import {requireUser, requireAdmin} from "./middleware/requireUser";
+import requireApiKey from "./middleware/requireApiKey";
 
 export default function routes(app: Express) {
 	app.get("/", (req: Request, res: Response) => {
@@ -30,6 +32,8 @@ export default function routes(app: Express) {
 	app.get("/user", requireUser, getUser);
 	app.get("/user/status", requireUser, getUserStatus);
 	app.post("/user/request", requireUser, changeSignOutRequest);
+
+	app.post("/kiosk/signin", requireApiKey, signInUserViaKiosk);
 
 	app.get("*", (req, res) => {
 		res.status(404).send("404");
