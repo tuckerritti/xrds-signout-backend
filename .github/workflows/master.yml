@@ -33,6 +33,7 @@ jobs:
                     SESSION_SECRET=${{ secrets.SESSION_SECRET }}
                     SENTRY_DSN=https://80cbacac7a8d4bd0a074e65dca8656c1@o498908.ingest.sentry.io/6775507
                     SITE_URL=signout.tuckerritti.com
+                    API_KEY=${{ secrets.API_KEY }}
                     " > .env
 
             -   name: Create ZIP deployment package
